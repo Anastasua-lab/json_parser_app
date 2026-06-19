@@ -5,7 +5,6 @@ import os
 app = Flask(__name__)
 JSON_FILE_PATH = 'data.json'
 
-
 def load_data():
     """Загружает данные из JSON-файла."""
     if os.path.exists(JSON_FILE_PATH):
@@ -45,15 +44,12 @@ def create_item():
     
     new_item_data = request.get_json()
     
-    # Проверка обязательных полей
     required_fields = ['name', 'description', 'price']
     for field in required_fields:
         if field not in new_item_data:
             return jsonify({'error': f'Missing required field: {field}'}), 400
     
     data = load_data()
-    
-    # Находим максимальный ID
     max_id = max([item.get('id', 0) for item in data]) if data else 0
     new_id = max_id + 1
     
@@ -66,7 +62,6 @@ def create_item():
     
     data.append(new_item)
     save_data(data)
-    
     return jsonify(new_item), 201
 
 
@@ -81,7 +76,6 @@ def update_item(item_id):
     
     for i, item in enumerate(data):
         if item.get('id') == item_id:
-            # Обновляем поля
             if 'name' in updated_data:
                 data[i]['name'] = updated_data['name']
             if 'description' in updated_data:
@@ -110,8 +104,66 @@ def delete_item(item_id):
     return '', 204
 
 
+# ===== НОВЫЙ МАРШРУТ ДЛЯ ФИЛЬТРАЦИИ =====
+@app.route('/items/filter', methods=['GET'])
+def filter_items():
+    """Фильтрует элементы по параметрам: min_price, max_price, search."""
+    # Получение параметров из URL
+    min_price_str = request.args.get('min_price')
+    max_price_str = request.args.get('max_price')
+    search_term = request.args.get('search')
+    
+    # Преобразование min_price в число с проверкой
+    min_price = None
+    if min_price_str is not None:
+        try:
+            min_price = float(min_price_str)
+        except ValueError:
+            return jsonify({'error': 'min_price must be a number'}), 400
+    
+    # Преобразование max_price в число с проверкой
+    max_price = None
+    if max_price_str is not None:
+        try:
+            max_price = float(max_price_str)
+        except ValueError:
+            return jsonify({'error': 'max_price must be a number'}), 400
+    
+    # Загрузка всех данных
+    all_items = load_data()
+    
+    # Фильтрация элементов
+    filtered_items = []
+    for item in all_items:
+        price = item.get('price', 0)
+        name = item.get('name', '')
+        description = item.get('description', '')
+        
+        name_lower = name.lower()
+        desc_lower = description.lower()
+        
+        # Проверка минимальной цены
+        if min_price is not None and price < min_price:
+            continue
+        
+        # Проверка максимальной цены
+        if max_price is not None and price > max_price:
+            continue
+        
+        # Проверка поискового запроса
+        if search_term is not None and search_term.strip():
+            search_lower = search_term.lower().strip()
+            if search_lower not in name_lower and search_lower not in desc_lower:
+                continue
+        
+        filtered_items.append(item)
+    
+    return jsonify(filtered_items), 200
+
+
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
+
 
 
 
